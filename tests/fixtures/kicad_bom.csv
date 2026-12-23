@@ -1,0 +1,7 @@
+Reference,Value,Footprint,Datasheet,Description,LCSC,MPN,DNP
+"R1,R2",10k,Resistor_SMD:R_0603_1608Metric,,,C25804,,
+C1,100nF,Capacitor_SMD:C_0603_1608Metric,,,,,
+U1,STM32F103C8T6,Package_QFP:LQFP-48_7x7mm_P0.5mm,,,C8734,,
+U2,AMS1117-3.3,Package_TO_SOT_SMD:SOT-223-3_TabPin2,,1117 LDO,,AMS1117-3.3,
+D1,LED,LED_SMD:LED_0603_1608Metric,,,,,
+D2,LED,LED_SMD:LED_0603_1608Metric,,,,,DNP
