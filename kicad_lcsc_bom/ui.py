@@ -17,6 +17,7 @@ from .quote import (
     STATUS_LABELS,
     STATUS_LOW,
     STATUS_OUT,
+    STATUS_ERROR,
     STATUS_UNMATCHED,
     Quote,
     build_quote,
@@ -189,6 +190,8 @@ class QuoteDialog(wx.Dialog):
         )
         if quote.dnp_count:
             summary += f" · 已跳过 DNP {quote.dnp_count} 个"
+        if quote.mechanical_count:
+            summary += f" · 已跳过安装孔/图形 {quote.mechanical_count} 个"
         self.summary.SetLabel(summary)
 
         colours = {
@@ -196,6 +199,7 @@ class QuoteDialog(wx.Dialog):
             STATUS_LOW: wx.Colour(150, 100, 20),
             STATUS_OUT: wx.Colour(160, 40, 30),
             STATUS_UNMATCHED: wx.Colour(160, 40, 30),
+            STATUS_ERROR: wx.Colour(120, 60, 120),
         }
         self.list.DeleteAllItems()
         for idx, r in enumerate(quote.rows):

@@ -11,6 +11,7 @@ from .quote import (
     MATCH_LABELS,
     STATUS_LABELS,
     STATUS_LOW,
+    STATUS_ERROR,
     STATUS_OK,
     STATUS_OUT,
     STATUS_UNMATCHED,
@@ -23,6 +24,7 @@ _STATUS_CSS = {
     STATUS_LOW: "low",
     STATUS_OUT: "out",
     STATUS_UNMATCHED: "unmatched",
+    STATUS_ERROR: "unmatched",
 }
 
 
@@ -259,6 +261,7 @@ def render_html(quote: Quote) -> str:
       <li>CNY 金额仅按 {quote.rate:.2f} 的固定汇率估算，不是结算金额。</li>
       <li>“型号/值匹配”表示未提供立创编号或精确型号，按数值/型号搜索取的首个结果，<b>下单前请人工核对</b>。</li>
       <li>被标记为 DNP 的元件 {quote.dnp_count} 个未计入本单。</li>
+      <li>安装孔、定位点、logo 等非电气封装 {quote.mechanical_count} 个未计入本单。</li>
     </ul>
   </div>
 </div>

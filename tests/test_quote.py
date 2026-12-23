@@ -1,11 +1,12 @@
 import unittest
 
 from kicad_lcsc_bom.bom import BomLine
-from kicad_lcsc_bom.jlcpcb import Part
+from kicad_lcsc_bom.jlcpcb import JlcpcbError, Part
 from kicad_lcsc_bom.quote import (
     STATUS_LOW,
     STATUS_OK,
     STATUS_OUT,
+    STATUS_ERROR,
     STATUS_UNMATCHED,
     build_quote,
     match_line,
@@ -154,3 +155,29 @@ class TestBuildQuote(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestErrors(unittest.TestCase):
+    def test_query_failure_marks_row(self):
+        class Failing(FakeClient):
+            def search(self, keyword, page_size=20, refresh=False, offline=None):
+                if keyword == "BOOM":
+                    raise JlcpcbError("无法连接")
+                return super().search(keyword, page_size, refresh, offline)
+
+        client = Failing({})
+        row = match_line(BomLine(value="BOOM", refs=["U9"]), client)
+        self.assertEqual(row.status, STATUS_ERROR)
+
+    def test_build_quote_skips_mechanical(self):
+        class Any(FakeClient):
+            def search(self, keyword, page_size=20, refresh=False, offline=None):
+                return [mk("C1", "10k")]
+
+        lines = [
+            BomLine(value="10k", refs=["R1"], footprint="Resistor_SMD:R_0603_1608Metric"),
+            BomLine(value="MountingHole", refs=["H1"], footprint="MountingHole:MountingHole_2.2mm_M2", ignored=True),
+        ]
+        q = build_quote(lines, Any({}), max_workers=1)
+        self.assertEqual(len(q.rows), 1)
+        self.assertEqual(q.mechanical_count, 1)

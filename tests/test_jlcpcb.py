@@ -94,3 +94,29 @@ class TestParse(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRetry(unittest.TestCase):
+    def test_retry_after_timeout(self):
+        import unittest.mock as mock
+
+        class Flaky:
+            def __init__(self, payload):
+                self.payload = payload
+                self.calls = 0
+
+            def __call__(self, req, timeout=None):
+                self.calls += 1
+                if self.calls == 1:
+                    raise TimeoutError("read timed out")
+                return _Resp(self.payload)
+
+        payload = (FIX / "search_stm32.json").read_bytes()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        opener = Flaky(payload)
+        client = JlcpcbClient(cache_dir=tmp.name, opener=opener)
+        with mock.patch("kicad_lcsc_bom.jlcpcb.time.sleep", lambda s: None):
+            parts = client.search("STM32F103C8T6")
+        self.assertTrue(parts)
+        self.assertEqual(opener.calls, 2)

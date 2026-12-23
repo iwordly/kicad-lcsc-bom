@@ -113,3 +113,24 @@ class TestKeyword(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestMechanical(unittest.TestCase):
+    def test_mounting_hole_and_logo_are_ignored(self):
+        lines = group_parts(
+            [
+                {"ref": "H1", "value": "MountingHole_2.2mm_M2", "footprint": "MountingHole:MountingHole_2.2mm_M2"},
+                {"ref": "G1", "value": "Val**", "footprint": "footprints:dark_logotype_horizontal"},
+                {"ref": "R1", "value": "10k", "footprint": "Resistor_SMD:R_0603_1608Metric"},
+            ]
+        )
+        by_ref = {ln.refs[0]: ln for ln in lines}
+        self.assertTrue(by_ref["H1"].ignored)
+        self.assertTrue(by_ref["G1"].ignored)
+        self.assertFalse(by_ref["R1"].ignored)
+
+    def test_mechanical_with_lcsc_is_kept(self):
+        lines = group_parts(
+            [{"ref": "TP1", "value": "TP", "footprint": "TestPoint:TestPoint_Pad", "lcsc": "C1234"}]
+        )
+        self.assertFalse(lines[0].ignored)

@@ -215,9 +215,23 @@ class JlcpcbClient:
                 return [Part.from_dict(x) for x in data.get("items", [])]
             return []
 
-        items = self._fetch(keyword, page_size)
+        items = self._fetch_with_retry(keyword, page_size)
         self._write_cache(keyword, page_size, items)
         return [Part.from_dict(x) for x in items]
+
+    def _fetch_with_retry(self, keyword: str, page_size: int, attempts: int = 3):
+        """接口偶尔会超时/断连，重试几次再报错，避免整份报价中断。"""
+        last: Optional[JlcpcbError] = None
+        for i in range(max(1, attempts)):
+            try:
+                return self._fetch(keyword, page_size)
+            except JlcpcbError as exc:
+                last = exc
+                if i + 1 < attempts and ("无法连接" in str(exc) or "HTTP 5" in str(exc)):
+                    time.sleep(1.0 * (i + 1))
+                    continue
+                raise
+        raise last  # pragma: no cover
 
     def _fetch(self, keyword: str, page_size: int) -> list[dict]:
         payload = json.dumps(

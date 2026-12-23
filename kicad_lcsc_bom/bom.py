@@ -21,6 +21,11 @@ _PKG_RE = re.compile(
     r")\b"
 )
 
+_MECH_RE = re.compile(
+    r"(?i)(mountinghole|mounting_hole|fiducial|testpoint|test_point|logo|logotype|"
+    r"graphic|net_?tie|solderjumper|hook|hole)"
+)
+
 _REF_SPLIT_RE = re.compile(r"[,;\s]+")
 _NAT_RE = re.compile(r"^([^\d]*)(\d+)(.*)$")
 
@@ -35,6 +40,7 @@ class BomLine:
     lcsc: str = ""
     mpn: str = ""
     dnp: bool = False
+    ignored: bool = False  # 机械件/图形/占位封装，不参与比价
 
     @property
     def quantity(self) -> int:
@@ -89,6 +95,16 @@ def _clean(v) -> str:
     return s
 
 
+def is_mechanical(value: str, footprint: str) -> bool:
+    """判断是否是安装孔、定位点、logo 等非电气元件。"""
+    name = (footprint or "").split(":")[-1]
+    if name and _MECH_RE.search(name):
+        return True
+    if "**" in (value or ""):
+        return True
+    return False
+
+
 def group_parts(parts: Iterable[dict]) -> list[BomLine]:
     """把元件列表按 (value, footprint, lcsc, mpn, dnp) 合并成 BOM 行。
 
@@ -107,7 +123,14 @@ def group_parts(parts: Iterable[dict]) -> list[BomLine]:
         key = (value, footprint, lcsc, mpn, dnp)
         line = buckets.get(key)
         if line is None:
-            line = BomLine(value=value, footprint=footprint, lcsc=lcsc, mpn=mpn, dnp=dnp)
+            line = BomLine(
+                value=value,
+                footprint=footprint,
+                lcsc=lcsc,
+                mpn=mpn,
+                dnp=dnp,
+                ignored=is_mechanical(value, footprint) and not (lcsc or mpn),
+            )
             buckets[key] = line
         line.refs.append(ref)
 

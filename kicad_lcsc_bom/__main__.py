@@ -57,6 +57,7 @@ def print_quote(quote) -> None:
         f"{len(quote.rows)} 行 / {quote.component_count} 个元件 · 需处理 "
         f"{sum(1 for r in quote.rows if r.status != STATUS_OK)} 行"
         + (f" · 已跳过 DNP {quote.dnp_count} 个" if quote.dnp_count else "")
+        + (f" · 已跳过安装孔/图形 {quote.mechanical_count} 个" if quote.mechanical_count else "")
     )
 
 

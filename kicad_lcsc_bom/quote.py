@@ -7,18 +7,20 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 from .bom import BomLine, guess_package, search_keyword
-from .jlcpcb import JlcpcbClient, Part
+from .jlcpcb import JlcpcbClient, JlcpcbError, Part
 
 STATUS_OK = "ok"
 STATUS_LOW = "low"
 STATUS_OUT = "out"
 STATUS_UNMATCHED = "unmatched"
+STATUS_ERROR = "error"
 
 STATUS_LABELS = {
     STATUS_OK: "充足",
     STATUS_LOW: "库存不足",
     STATUS_OUT: "无库存",
     STATUS_UNMATCHED: "未找到",
+    STATUS_ERROR: "查询失败",
 }
 
 MATCH_LABELS = {
@@ -51,6 +53,7 @@ class QuoteRow:
 class Quote:
     rows: list[QuoteRow] = field(default_factory=list)
     dnp_count: int = 0
+    mechanical_count: int = 0
     rate: float = DEFAULT_RATE
     currency: str = "USD"
     source: str = "JLCPCB / LCSC 公共零件接口"
@@ -175,7 +178,10 @@ def match_line(
         if prefetched is not None and keyword in prefetched:
             candidates = prefetched[keyword]
         else:
-            candidates = client.search(keyword, page_size=page_size, refresh=refresh, offline=offline)
+            try:
+                candidates = client.search(keyword, page_size=page_size, refresh=refresh, offline=offline)
+            except JlcpcbError:
+                return QuoteRow(line=line, status=STATUS_ERROR)
 
     if mode == "lcsc":
         part = next((c for c in candidates if c.code.upper() == line.lcsc.upper()), None)
@@ -254,8 +260,9 @@ def build_quote(
 
     先对去重后的关键字并发查询（默认 4 路），再逐行匹配，避免重复请求。
     """
-    active = [ln for ln in lines if not ln.dnp]
+    active = [ln for ln in lines if not ln.dnp and not ln.ignored]
     dnp_count = sum(ln.quantity for ln in lines if ln.dnp)
+    mechanical_count = sum(ln.quantity for ln in lines if ln.ignored and not ln.dnp)
 
     keywords: list[str] = []
     seen: set[str] = set()
@@ -268,13 +275,17 @@ def build_quote(
     prefetched: dict[str, list[Part]] = {}
 
     def _fetch(kw: str) -> tuple[str, list[Part]]:
-        return kw, client.search(kw, page_size=page_size, refresh=refresh, offline=offline)
+        try:
+            return kw, client.search(kw, page_size=page_size, refresh=refresh, offline=offline)
+        except JlcpcbError:
+            # 预取失败不中断：逐行匹配时会再试一次，仍失败则标为「查询失败」
+            return kw, []
 
     if keywords:
         workers = max(1, min(int(max_workers or 1), len(keywords)))
         if workers == 1:
             for kw in keywords:
-                prefetched[kw] = client.search(kw, page_size=page_size, refresh=refresh, offline=offline)
+                prefetched[kw] = _fetch(kw)[1]
         else:
             with ThreadPoolExecutor(max_workers=workers) as ex:
                 for kw, parts in ex.map(_fetch, keywords):
@@ -303,6 +314,7 @@ def build_quote(
     quote = Quote(
         rows=rows,
         dnp_count=dnp_count,
+        mechanical_count=mechanical_count,
         rate=rate,
         generated_at=_dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
     )
